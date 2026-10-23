@@ -40,11 +40,13 @@ async function flow(viewport, label) {
     if (body.includes("No runs yet")) throw new Error("still shows empty state");
   });
 
-  await step("nav contains EE Watch (desktop only)", async () => {
+  await step("header names EE Watch and nav has its pages (desktop only)", async () => {
     if (viewport.width < 768) return; // nav hidden on mobile (existing app pattern)
-    const nav = await page.locator("nav").innerText();
-    if (!nav.includes("EE WATCH") && !nav.includes("EE Watch"))
-      throw new Error("nav item missing");
+    if (!(await page.locator("header").innerText()).includes("EE Watch"))
+      throw new Error("header title missing");
+    const nav = (await page.locator("header nav").innerText()).toUpperCase();
+    if (!nav.includes("FIELD BRIEF") || !nav.includes("SWITCH RADAR"))
+      throw new Error("nav items missing");
   });
 
   await step("archetype filter narrows the grid", async () => {
@@ -81,11 +83,15 @@ async function flow(viewport, label) {
     if (open < 3) throw new Error("section did not expand");
   });
 
+  // every page, not just the last one visited (23.10.2026: /watch scrolled 45px sideways at 375)
   await step("no horizontal body scroll", async () => {
-    const overflow = await page.evaluate(
-      () => document.body.scrollWidth > window.innerWidth + 1,
-    );
-    if (overflow) throw new Error("body scrolls horizontally");
+    for (const path of ["/watch", "/watch/memos", "/watch/brief"]) {
+      await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      if (over > 1) throw new Error(`${path} scrolls ${over}px sideways`);
+    }
   });
 
   await page.screenshot({

@@ -155,7 +155,7 @@ export default async function WatchPage() {
                           <span className="mt-0.5 shrink-0 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 bg-olive-wash text-olive-deep">
                             {CHANGE_TYPE_LABEL[c.changeType] ?? c.changeType}
                           </span>
-                          <span className="text-sm text-body leading-snug">
+                          <span className="min-w-0 break-words text-sm text-body leading-snug">
                             <span className="font-semibold text-ink">
                               {c.playerSlug}
                             </span>{" "}
