@@ -1,5 +1,6 @@
 /**
- * Insert the Watch Memo for a run.
+ * Save the Watch Memo for a run: updates the run's memo if one exists
+ * (preliminary → full), else inserts.
  * Usage: npx tsx worker/src/watch/save-watch-memo.ts < memo.json
  * Input: { "runId": 1, "contentMd": "..." }
  */
@@ -7,6 +8,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { neon } from "@neondatabase/serverless";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import { watchMemos } from "../../../src/db/schema-watch";
 
@@ -24,12 +26,20 @@ async function main() {
     process.exit(1);
   }
 
-  const [memo] = await db
-    .insert(watchMemos)
-    .values({ runId: input.runId, contentMd: input.contentMd })
+  // A run has one memo: a preliminary memo is replaced in place by the full one.
+  const [updated] = await db
+    .update(watchMemos)
+    .set({ contentMd: input.contentMd })
+    .where(eq(watchMemos.runId, input.runId))
     .returning({ id: watchMemos.id });
+  const [memo] = updated
+    ? [updated]
+    : await db
+        .insert(watchMemos)
+        .values({ runId: input.runId, contentMd: input.contentMd })
+        .returning({ id: watchMemos.id });
 
-  console.log(JSON.stringify({ memoId: memo.id }));
+  console.log(JSON.stringify({ memoId: memo.id, updated: !!updated }));
 }
 
 main().catch((e) => {

@@ -12,30 +12,36 @@ Owner-approved in chat on 2026-12-04 ("I approve all", "Go!"), with one added ru
 7. LCC prompt updated: discovery step, split sweep, exit 3 line, non-LinkedIn channels.
 8. Loop fixes ship to idea-radar via ship.mjs (patch tier).
 
-**Not only LinkedIn:** every census candidate needs at least one non-LinkedIn public source. Each player's other public channels (YouTube, podcast, newsletter, blog) become watched pages in `sources` (same scraper, no new code).
+**Not only LinkedIn:** every census candidate needs at least one non-LinkedIn public source. Each player's other public channels (YouTube, podcast, newsletter, blog) become watched pages in `sources` (feed.ts lets the scraper read RSS/Atom).
 
 ## Phase 1: field census
-- [ ] Three researcher agents in parallel: A offer searches + directories, B events/media/subsidy registers, C podcasts/YouTube/newsletters/communities + channels of the tracked 28.
-- [ ] Merge, dedupe against tracked players, check each candidate (own site or other non-LinkedIn source; LinkedIn URL only with the two-source rule).
-- [ ] Ledger: `EE-AI-Influencers-Watcher/discovery/2026-12-census.md`; short list to the owner for strikes.
+- [x] Three researcher agents in parallel: A offer searches + directories, B events/media/subsidy registers, C podcasts/YouTube/newsletters/communities + channels of the tracked 28.
+- [x] Merge, dedupe against tracked players, check each candidate (own site or other non-LinkedIn source; LinkedIn URL only with the two-source rule).
+- [x] Ledger: `EE-AI-Influencers-Watcher/discovery/2026-12-census.md`; short list to the owner for strikes.
 
 ## Phase 2: loop fixes (worker/src/watch)
-- [ ] Sweep reads the Posts tab only (own posts, no comments or others' posts). Verify the URL on one profile first.
-- [ ] Undated posts stop re-inserting: skip a post whose text already exists for that player.
-- [ ] Split sweep: `watch_players.sweep_tier` core / tail; tail swept on alternate runs; keeps each sweep under about 30 min.
-- [ ] Triage helper in the run: site-wide boilerplate lines collapsed per player, residual per-page deltas written next to the run output.
-- [ ] Discovery as a standing loop step (2 to 3 best census sources each run, candidates listed for the owner's yes).
-- [ ] LCC prompt synced.
+- [x] Sweep reads the Posts tab only: verified, /recent-activity/all/ already IS the Posts tab; foreign text came from reposts, now tagged "[repost of <author>]".
+- [x] Undated posts stop re-inserting: skip a post whose text already exists for that player.
+- [x] Split sweep: automatic, no column; profiles with nothing dated in 90 days (or undated-only) swept on even run ids or with --all.
+- [x] Triage helper in the run: site-wide boilerplate lines collapsed per player, residual per-page deltas written next to the run output.
+- [x] Discovery as a standing loop step (2 to 3 best census sources each run, candidates listed for the owner's yes).
+- [x] LCC prompt synced.
 
 ## Phase 3: onboarding
-- [ ] Approved candidates: player rows (slug, name, archetype, verified linkedin_url or NULL) + website and channel pages as sources.
-- [ ] Channel pages for the tracked players (from census C) added as sources.
+- [x] Approved candidates: player rows (slug, name, archetype, verified linkedin_url or NULL) + website and channel pages as sources.
+- [x] Channel pages for the tracked players (from census C) added as sources.
 - [ ] Baseline scrape + baseline sweep; status=new absorbed as baseline (rule 3).
 
 ## Phase 4: hygiene
-- [ ] Merge duplicate pairs, drop ivar-berg, AI Treening watched one more run.
+- [x] Merge duplicate pairs, drop ivar-berg, AI Treening watched one more run.
 - [ ] Scrapyard's 48 needs-attention: owner runs `run loop scrapyard-fix` separately.
 
 ## Phase 5: content re-baseline
 - [ ] Rewrite field-overview, archetypes, strategic-conclusion for the full field.
 - [ ] Run loop #8 on the full field; memo #8 = December 2026 field re-baseline.
+
+## Done outside the original list
+- Crawler keyed www./bare as two pages: canonicalUrl() key, 20 duplicate sources switched off (regression check: duplicate-groups query must stay 0 after run #8).
+- Feeds (YouTube, podcast RSS, blog RSS) watched as pages (feed.ts).
+- save-watch-memo.ts updates a run's memo in place.
+- LinkedIn: 19 new players, 14 with a verified profile (own site or TopAI link + page opened); coverage 39/44.
