@@ -11,7 +11,11 @@
  * - Hard abort on any challenge/checkpoint/captcha screen — the whole sweep
  *   stops immediately; the run continues on website data only.
  * - Cursor-gated: only posts newer than watch_players.last_seen_post_at are
- *   inserted (first sweep: newest MAX_POSTS_FIRST per player as baseline).
+ *   inserted (first sweep: newest MAX_POSTS_FIRST per player as baseline);
+ *   text the player already has is skipped (undated posts never move the cursor).
+ * - Reposts are stored as "[repost of <author>] <text>".
+ * - Long tail (quiet TAIL_QUIET_DAYS, or undated-only) is swept on even run
+ *   ids or with --all, so a sweep stays human-sized as the field grows.
  *
  * ponytail: post extraction reads POST_CARD cards (LinkedIn's Dec 2026 markup:
  * [role=listitem] with a data-testid text box; class names are hashed now) and
@@ -43,6 +47,7 @@ const LOGIN_WAIT_MS = 5 * 60 * 1000;
 const POST_CARD = '[role="listitem"]:has([data-testid="expandable-text-box"])';
 const POST_BODY = '[data-testid="expandable-text-box"]';
 const POST_MORE = '[data-testid="expandable-text-button"]';
+const TAIL_QUIET_DAYS = 90;
 
 const runIdArg = process.argv.indexOf("--runId");
 const runId = runIdArg > -1 ? Number(process.argv[runIdArg + 1]) : NaN;
@@ -54,6 +59,9 @@ if (!Number.isFinite(runId)) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jitter = (min: number, max: number) =>
   min + Math.floor(Math.random() * (max - min));
+
+/** Identity of a stored post: first 300 chars of the body, repost tag removed. */
+const postKey = (text: string) => text.replace(/^\[repost of [^\]]*\] /, "").slice(0, 300);
 
 function isChallenge(url: string): boolean {
   return /checkpoint|challenge|captcha|authwall|uas\/login-submit/i.test(url);
@@ -77,11 +85,29 @@ function parseRelativeDate(label: string): Date | null {
 }
 
 async function main() {
-  const players = (await sql`
-    SELECT slug, name, linkedin_url, last_seen_post_at
-    FROM watch_players
-    WHERE active AND linkedin_url IS NOT NULL AND archetype <> 'self'
-  `) as Array<{ slug: string; name: string; linkedin_url: string; last_seen_post_at: string | null }>;
+  const candidates = (await sql`
+    SELECT p.slug, p.name, p.linkedin_url, p.last_seen_post_at, w.n_posts, w.newest
+    FROM watch_players p
+    LEFT JOIN (
+      SELECT player_slug, count(*)::int AS n_posts, max(posted_at) AS newest
+      FROM watch_posts GROUP BY player_slug
+    ) w ON w.player_slug = p.slug
+    WHERE p.active AND p.linkedin_url IS NOT NULL AND p.archetype <> 'self'
+  `) as Array<{ slug: string; name: string; linkedin_url: string; last_seen_post_at: string | null; n_posts: number | null; newest: string | null }>;
+
+  // Long tail = swept before but nothing dated in TAIL_QUIET_DAYS (quiet or
+  // undated-only profiles). Swept on even run ids or with --all; new players
+  // (no posts yet) are always core so they get their baseline.
+  // ponytail: run-id parity, not a per-player last_swept_at; fine at ~2 runs/month.
+  const tailCutoff = Date.now() - TAIL_QUIET_DAYS * 86400e3;
+  const sweepTail = process.argv.includes("--all") || runId % 2 === 0;
+  const players: typeof candidates = [];
+  const skippedTail: string[] = [];
+  for (const p of candidates) {
+    const tail = !!p.n_posts && (!p.newest || new Date(p.newest).getTime() < tailCutoff);
+    if (tail && !sweepTail) skippedTail.push(p.slug);
+    else players.push(p);
+  }
 
   if (players.length === 0) {
     console.log(JSON.stringify({ postsCaptured: 0, note: "no players with linkedin_url" }));
@@ -169,6 +195,12 @@ async function main() {
 
       let inserted = 0;
       let newestSeen: Date | null = cursor;
+      // Undated posts never move the cursor: skip bodies this player already has
+      // (keyed without the repost tag so older untagged reposts still match).
+      const seen = new Set(
+        ((await sql`SELECT text FROM watch_posts WHERE player_slug = ${player.slug}`) as Array<{ text: string }>)
+          .map((r) => postKey(r.text)),
+      );
 
       for (const raw of rawPosts) {
         if (inserted >= cap) break;
@@ -179,7 +211,7 @@ async function main() {
         if (cursor && postedAt && postedAt <= cursor) continue;
 
         // Body: the post's own text box; fallback = long lines minus boilerplate.
-        const text = (
+        const body = (
           raw.body.trim() ||
           lines
             .filter((l) => l.length > 40 && !/followers|reposted|comment|like|jälgijat/i.test(l))
@@ -188,7 +220,12 @@ async function main() {
         )
           .replace(/\s+/g, " ")
           .slice(0, 2000);
-        if (!text) continue;
+        if (!body) continue;
+        // A repost card reads "<player> reposted this" then the original author.
+        const rp = lines.slice(0, 4).findIndex((l) => /reposted this$/i.test(l));
+        const text = rp > -1 ? `[repost of ${lines[rp + 1] ?? "?"}] ${body}` : body;
+        if (seen.has(postKey(text))) continue;
+        seen.add(postKey(text));
 
         await sql`
           INSERT INTO watch_posts (player_slug, run_id, posted_at, text, source)
@@ -216,7 +253,7 @@ async function main() {
     WHERE id = ${runId}
   `;
 
-  console.log(JSON.stringify({ runId, postsCaptured: captured, perPlayer, aborted }));
+  console.log(JSON.stringify({ runId, postsCaptured: captured, perPlayer, skippedTail, aborted }));
   if (aborted) process.exit(2);
   const parsed = Object.values(perPlayer).filter((v) => typeof v === "number").length;
   if (players.length >= 3 && parsed === 0) {

@@ -25,6 +25,7 @@ import {
   watchPlayers,
 } from "../../../src/db/schema-watch";
 import {
+  canonicalUrl,
   classifyChange,
   extractLinks,
   guessTheme,
@@ -130,7 +131,7 @@ async function main() {
     if (playerSources.length === 0) continue;
 
     // BFS state: known URLs for this player (normalized, no trailing slash)
-    const norm = (u: string) => u.replace(/\/$/, "");
+    const norm = canonicalUrl; // www./bare keyed apart used to create duplicate sources
     const known = new Map(playerSources.map((s) => [norm(s.url), s]));
     const queue: Array<{ url: string; depth: number; sourceRow: typeof playerSources[number] | null }> =
       playerSources.map((s) => ({ url: s.url, depth: 0, sourceRow: s }));

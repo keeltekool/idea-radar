@@ -1,6 +1,7 @@
 /** Assert-based self-check for extract.ts. Run: npx tsx worker/src/watch/selfcheck.ts */
 import assert from "node:assert";
 import {
+  canonicalUrl,
   classifyChange,
   contentHash,
   extractLinks,
@@ -8,6 +9,7 @@ import {
   htmlToText,
   normalizeText,
 } from "./extract";
+import { meaningful, siteWide } from "./triage";
 
 // htmlToText strips boilerplate blocks, keeps content, decodes entities
 const html = `<html><head><style>.x{color:red}</style><script>var a=1;</script></head>
@@ -58,5 +60,32 @@ assert.equal(guessTheme("https://x.ee/koolitused/ai"), "services");
 assert.equal(guessTheme("https://x.ee/blogi/post-1"), "blog");
 assert.equal(guessTheme("https://x.ee/meist"), "about");
 assert.equal(guessTheme("https://x.ee/random"), "other");
+
+// one key per page: www./bare and trailing slash collapse (duplicate-source bug)
+assert.equal(canonicalUrl("https://www.plepic.com/jobs/"), canonicalUrl("https://plepic.com/jobs"));
+assert.equal(canonicalUrl("https://www.plepic.com/"), "https://plepic.com");
+
+// triage: site chrome folds, expansions/rewordings drop, price edits survive
+const wide = siteWide([
+  { added: ["Cookie banner", "a"], removed: [] },
+  { added: ["Cookie banner", "b"], removed: [] },
+  { added: ["Cookie banner"], removed: [] },
+]);
+assert.deepEqual([...wide.added], ["Cookie banner"], "3+ pages = site-wide");
+const m = meaningful(
+  [
+    "Kui palju AI-agent maksab? + Sõltub keerukusest ja ulatusest.",
+    "Broneeri kõne meie meeskonnaga täna",
+    "Meistriklass 1890,00 € +km",
+    "Uus programm: AI teenusepakkuja stardiprogramm",
+  ],
+  ["Kui palju AI-agent maksab? +", "Broneeri kõne meie tiimiga täna", "Meistriklass 1490,00 € +km"],
+);
+assert.deepEqual(
+  m.added,
+  ["Meistriklass 1890,00 € +km", "Uus programm: AI teenusepakkuja stardiprogramm"],
+  `meaningful added: ${JSON.stringify(m.added)}`,
+);
+assert.deepEqual(m.removed, ["Meistriklass 1490,00 € +km"], `meaningful removed: ${JSON.stringify(m.removed)}`);
 
 console.log("selfcheck: all assertions passed");
