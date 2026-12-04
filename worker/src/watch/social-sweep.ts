@@ -25,6 +25,7 @@ config({ path: ".env.local" });
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { neon } from "@neondatabase/serverless";
+import type { Locator } from "playwright";
 
 const require = createRequire(
   "C:/Users/Kasutaja/AppData/Roaming/npm/node_modules/playwright/package.json",
@@ -146,7 +147,7 @@ async function main() {
 
       // Expand "…more" on the cards we read so the body isn't a 2-line preview
       // (inline expand, read-only).
-      const cards = (await page.locator(POST_CARD).all()).slice(0, cap * 2);
+      const cards: Locator[] = (await page.locator(POST_CARD).all()).slice(0, cap * 2);
       for (const card of cards) {
         const more = card.locator(POST_MORE).first();
         if (await more.isVisible().catch(() => false)) {
