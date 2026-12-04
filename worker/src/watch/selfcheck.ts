@@ -10,6 +10,7 @@ import {
   normalizeText,
 } from "./extract";
 import { meaningful, siteWide } from "./triage";
+import { feedToHtml, isFeed } from "./feed";
 
 // htmlToText strips boilerplate blocks, keeps content, decodes entities
 const html = `<html><head><style>.x{color:red}</style><script>var a=1;</script></head>
@@ -60,6 +61,14 @@ assert.equal(guessTheme("https://x.ee/koolitused/ai"), "services");
 assert.equal(guessTheme("https://x.ee/blogi/post-1"), "blog");
 assert.equal(guessTheme("https://x.ee/meist"), "about");
 assert.equal(guessTheme("https://x.ee/random"), "other");
+
+// feeds (YouTube / podcast / blog RSS) become pages: title, date, description per item
+const rss = `<?xml version="1.0"?><rss><channel><title>Pod</title><item><title>Ep 5: agendid</title>
+  <pubDate>Mon, 30 Nov 2026 06:00:00 GMT</pubDate><description><![CDATA[<p>AI &amp; agendid</p>]]></description></item></channel></rss>`;
+assert(isFeed("application/rss+xml", rss) && isFeed("text/plain", rss), "rss detected");
+const feedText = htmlToText(feedToHtml(rss));
+assert(feedText.includes("Ep 5: agendid") && feedText.includes("30 Nov 2026") && feedText.includes("AI & agendid"), `feed: ${feedText}`);
+assert(!isFeed("text/html", "<html>"), "html is not a feed");
 
 // one key per page: www./bare and trailing slash collapse (duplicate-source bug)
 assert.equal(canonicalUrl("https://www.plepic.com/jobs/"), canonicalUrl("https://plepic.com/jobs"));

@@ -32,6 +32,7 @@ import {
   htmlToText,
   normalizeText,
 } from "./extract";
+import { feedToHtml, isFeed } from "./feed";
 
 const db = drizzle(neon(process.env.DATABASE_URL_EEWATCH!));
 
@@ -61,8 +62,10 @@ async function fetchPage(url: string): Promise<FetchResult> {
     });
     if (!res.ok) return { ok: false, status: res.status, error: `HTTP ${res.status}` };
     const ct = res.headers.get("content-type") ?? "";
-    if (!ct.includes("html")) return { ok: false, status: res.status, error: `non-HTML: ${ct}` };
-    return { ok: true, status: res.status, html: await res.text() };
+    if (ct.includes("html")) return { ok: true, status: res.status, html: await res.text() };
+    const body = /xml|rss|atom|text\/plain/i.test(ct) ? await res.text() : "";
+    if (isFeed(ct, body)) return { ok: true, status: res.status, html: feedToHtml(body) };
+    return { ok: false, status: res.status, error: `non-HTML: ${ct}` };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
