@@ -13,10 +13,11 @@
  * - Cursor-gated: only posts newer than watch_players.last_seen_post_at are
  *   inserted (first sweep: newest MAX_POSTS_FIRST per player as baseline).
  *
- * ponytail: post extraction reads .feed-shared-update-v2 innerText and parses
- * relative timestamps — brittle to LinkedIn DOM changes; if extraction yields
- * zero posts on a logged-in page, the player is reported as "unparsed", never
- * guessed.
+ * ponytail: post extraction reads POST_CARD cards (LinkedIn's Dec 2026 markup:
+ * [role=listitem] with a data-testid text box; class names are hashed now) and
+ * parses relative timestamps — brittle to LinkedIn DOM changes. A player with
+ * zero cards is reported as "unparsed", never guessed; if EVERY player is
+ * unparsed the sweep exits 3 (markup changed again — fix POST_CARD).
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -38,6 +39,9 @@ const MAX_POSTS_PER_RUN = 10;
 const DWELL_MIN_MS = 20000;
 const DWELL_MAX_MS = 60000;
 const LOGIN_WAIT_MS = 5 * 60 * 1000;
+const POST_CARD = '[role="listitem"]:has([data-testid="expandable-text-box"])';
+const POST_BODY = '[data-testid="expandable-text-box"]';
+const POST_MORE = '[data-testid="expandable-text-button"]';
 
 const runIdArg = process.argv.indexOf("--runId");
 const runId = runIdArg > -1 ? Number(process.argv[runIdArg + 1]) : NaN;
@@ -135,36 +139,53 @@ async function main() {
         break;
       }
 
-      const rawPosts: string[] = await page
-        .locator(".feed-shared-update-v2")
-        .allInnerTexts()
-        .catch(() => []);
+      const cursor = player.last_seen_post_at
+        ? new Date(player.last_seen_post_at)
+        : null;
+      const cap = cursor ? MAX_POSTS_PER_RUN : MAX_POSTS_FIRST;
+
+      // Expand "…more" on the cards we read so the body isn't a 2-line preview
+      // (inline expand, read-only).
+      const cards = (await page.locator(POST_CARD).all()).slice(0, cap * 2);
+      for (const card of cards) {
+        const more = card.locator(POST_MORE).first();
+        if (await more.isVisible().catch(() => false)) {
+          await more.click({ timeout: 2000 }).catch(() => {});
+          await sleep(jitter(300, 900));
+        }
+      }
+      const rawPosts = await Promise.all(
+        cards.map(async (card) => ({
+          all: await card.innerText().catch(() => ""),
+          body: await card.locator(POST_BODY).first().innerText().catch(() => ""),
+        })),
+      );
 
       if (rawPosts.length === 0) {
         perPlayer[player.slug] = "unparsed (0 post containers)";
         continue;
       }
 
-      const cursor = player.last_seen_post_at
-        ? new Date(player.last_seen_post_at)
-        : null;
-      const cap = cursor ? MAX_POSTS_PER_RUN : MAX_POSTS_FIRST;
       let inserted = 0;
       let newestSeen: Date | null = cursor;
 
-      for (const raw of rawPosts.slice(0, cap * 2)) {
+      for (const raw of rawPosts) {
         if (inserted >= cap) break;
-        const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+        const lines = raw.all.split("\n").map((l) => l.trim()).filter(Boolean);
         // Relative timestamp is typically within the first lines ("3d •", "1w •")
         const dateLine = lines.find((l) => /^\d+\s*(h|d|w|mo|y|t|p|n|k|a)\b/i.test(l));
         const postedAt = dateLine ? parseRelativeDate(dateLine) : null;
         if (cursor && postedAt && postedAt <= cursor) continue;
 
-        // Body: longest line block after boilerplate; conservative but honest.
-        const text = lines
-          .filter((l) => l.length > 40 && !/followers|reposted|comment|like|jälgijat/i.test(l))
-          .slice(0, 4)
-          .join(" ")
+        // Body: the post's own text box; fallback = long lines minus boilerplate.
+        const text = (
+          raw.body.trim() ||
+          lines
+            .filter((l) => l.length > 40 && !/followers|reposted|comment|like|jälgijat/i.test(l))
+            .slice(0, 4)
+            .join(" ")
+        )
+          .replace(/\s+/g, " ")
           .slice(0, 2000);
         if (!text) continue;
 
@@ -196,6 +217,11 @@ async function main() {
 
   console.log(JSON.stringify({ runId, postsCaptured: captured, perPlayer, aborted }));
   if (aborted) process.exit(2);
+  const parsed = Object.values(perPlayer).filter((v) => typeof v === "number").length;
+  if (players.length >= 3 && parsed === 0) {
+    console.error(`every player unparsed: LinkedIn markup changed, update POST_CARD`);
+    process.exit(3);
+  }
 }
 
 main().catch((e) => {
