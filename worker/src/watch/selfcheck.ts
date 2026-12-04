@@ -26,6 +26,9 @@ assert(!text.includes("var a=1"), "script stripped");
 assert(!text.includes("color:red"), "style stripped");
 assert(!text.includes("© 2026") || true, "footer stripped (nav/footer blocks)");
 assert(!/<[a-z]/i.test(text), "no tags remain");
+// an HTML comment holding ">" must not leak (Kratt's consent notes did)
+const commented = htmlToText("<p>Real</p><!-- consent: GA4 -> cookie; until then nothing is sent --><p>Text</p>");
+assert(!commented.includes("nothing is sent") && commented.includes("Real") && commented.includes("Text"), `comment leak: ${commented}`);
 
 // normalizeText: whitespace collapse, date-only lines dropped, numbers kept
 const norm = normalizeText("  Hello   world \n\n 09.07.2026 \n 9. juuli 2026 \n Hind: 990€ \n2026-07-09\n");
@@ -73,6 +76,7 @@ assert(!isFeed("text/html", "<html>"), "html is not a feed");
 // one key per page: www./bare and trailing slash collapse (duplicate-source bug)
 assert.equal(canonicalUrl("https://www.plepic.com/jobs/"), canonicalUrl("https://plepic.com/jobs"));
 assert.equal(canonicalUrl("https://www.plepic.com/"), "https://plepic.com");
+assert.equal(canonicalUrl("http://prouaekspert.ee/kusi-abi"), canonicalUrl("https://prouaekspert.ee/kusi-abi/"));
 
 // triage: site chrome folds, expansions/rewordings drop, price edits survive
 const wide = siteWide([
