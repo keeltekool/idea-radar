@@ -1,6 +1,6 @@
 # Idea Radar — Stack
 
-> Last updated: 2026-10-03
+> Last updated: 2026-12-05
 
 ## Services
 
@@ -81,8 +81,9 @@ Sources of Idea Radar, Idea Radar YouTube and EE AI Builders Watch are managed i
 Estonian AI trainer/agency competitive tracker. Spec: `EE-AI-Influencers-Watcher/SPEC.md`.
 - Own Neon (`ee-ai-watch`), schema owner `src/db/schema-watch.ts` + `drizzle.config.watch.ts`
 - Admin = Scrapyard radar "EE AI Builders Watch"
-- Run: `run loop ee-ai-watch` → executes `loop/ee-ai-watch-pipeline.md`
+- Run: `run loop ee-ai-watch` → the LCC loop prompt is the source of truth; `loop/ee-ai-watch-pipeline.md` is a copy (re-copy after editing in LCC)
 - Routes: `/watch`, `/watch/player/[slug]`, `/watch/memos`, `/watch/brief`
+- 44 players since the 2026-12 census (ledger: `EE-AI-Influencers-Watcher/discovery/`). Not only LinkedIn: YouTube channel feeds, podcast RSS and blog RSS are `sources` rows (`feed.ts` turns RSS/Atom into pages). After a scrape run `triage.ts <runId>` for the reading list
 
 ## Dev
 
@@ -116,6 +117,9 @@ npx drizzle-kit push                           # Push schema to Neon
 | GitHub Search API rate limit | `GITHUB_TOKEN` in .env.local + GH_API_TOKEN secret |
 | Worker scripts use relative dotenv paths | Run from `worker/src/` or use `--cwd` |
 | Loop API needs LOOP_TOKEN in Vercel | Generated and set 2026-09-12 |
+| Watch sweep: LinkedIn hashed its class names (2026-12); `.feed-shared-update-v2` matched nothing and the sweep still exited 0 | Cards = `POST_CARD` in `social-sweep.ts` (`[role=listitem]` with a `data-testid` text box); every player unparsed → exit 3 |
+| `next build` type-checks `worker/` under strict tsconfig | Check with `npx tsc --noEmit -p tsconfig.json`, not ad-hoc tsc flags |
+| Watch crawler stored www./bare and http/https variants as separate sources; HTML comments holding `>` leaked into page text | `canonicalUrl()` keys pages; `htmlToText` strips comments first (2026-12-05) |
 
 ## Post-Deploy Smoke Tests
 
