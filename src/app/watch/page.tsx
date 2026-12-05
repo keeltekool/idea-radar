@@ -120,8 +120,11 @@ export default async function WatchPage() {
                     </Link>
                   </div>
                   <p className="px-6 py-5 font-serif text-[17px] leading-[1.65] text-body line-clamp-5 whitespace-pre-line">
+                    {/* Memos open with a run-stats line: preview from the bottom line instead. */}
                     {memo.contentMd
+                      .slice(Math.max(0, memo.contentMd.search(/^##\s+Bottom line/im)))
                       .replace(/^#+\s.*$/gm, "")
+                      .replace(/^-{3,}\s*$/gm, "")
                       .replace(/\*\*/g, "")
                       .trim()
                       .slice(0, 600)}
