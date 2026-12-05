@@ -30,18 +30,20 @@ Owner-approved in chat on 2026-12-04 ("I approve all", "Go!"), with one added ru
 ## Phase 3: onboarding
 - [x] Approved candidates: player rows (slug, name, archetype, verified linkedin_url or NULL) + website and channel pages as sources.
 - [x] Channel pages for the tracked players (from census C) added as sources.
-- [ ] Baseline scrape + baseline sweep; status=new absorbed as baseline (rule 3).
+- [x] Baseline scrape + baseline sweep; status=new absorbed as baseline (rule 3).
 
 ## Phase 4: hygiene
 - [x] Merge duplicate pairs, drop ivar-berg, AI Treening watched one more run.
 - [ ] Scrapyard's 48 needs-attention: owner runs `run loop scrapyard-fix` separately.
 
 ## Phase 5: content re-baseline
-- [ ] Rewrite field-overview, archetypes, strategic-conclusion for the full field.
-- [ ] Run loop #8 on the full field; memo #8 = December 2026 field re-baseline.
+- [x] Rewrite field-overview, archetypes, strategic-conclusion for the full field.
+- [x] Run loop #8 on the full field; memo #8 = December 2026 field re-baseline.
 
 ## Done outside the original list
 - Crawler keyed www./bare as two pages: canonicalUrl() key, 20 duplicate sources switched off (regression check: duplicate-groups query must stay 0 after run #8).
 - Feeds (YouTube, podcast RSS, blog RSS) watched as pages (feed.ts).
 - save-watch-memo.ts updates a run's memo in place.
 - LinkedIn: 19 new players, 14 with a verified profile (own site or TopAI link + page opened); coverage 39/44.
+- Run #8 (2026-12-05): 851 pages, 97 posts, 0 substantive changes; memo #8 = field re-baseline; Field Brief sections rewritten; HTML comments no longer leak into page text; http/https folded in the page key; dashboard memo preview starts at the bottom line.
+- Open: borderline census candidates await the owner; scrapyard-fix run for the needs-attention list; LinkedIn gaps koolitusai, intraweb, kratt, hiiu-ai-studio, eluope (+ AI Akadeemia and Kodulabor profiles show no posts).
