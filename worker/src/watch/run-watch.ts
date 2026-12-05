@@ -1,9 +1,11 @@
 /**
  * EE AI Builders Watch — scrape orchestrator.
- * Run: npx tsx worker/src/watch/run-watch.ts
+ * Run: npx tsx worker/src/watch/run-watch.ts [--only slug,slug]
  *
- * Per player: BFS from seed pages (depth ≤2, cap 25 pages/player, same
- * domain), plain HTTPS fetch, extract → normalize → hash → classify.
+ * Per player: every known page, plus BFS discovery from them (depth ≤2,
+ * discovery capped at 25 pages/player, same domain), plain HTTPS fetch,
+ * extract → normalize → hash → classify. --only limits the run to some players
+ * (onboarding baselines, fix checks).
  * Snapshots insert only on new/changed. Discovered pages become new sources
  * (discovered_by='crawl'). Thin pages (<400 chars) get needs_render=true —
  * CF Browser Rendering fallback is deferred until the flag count proves it
@@ -129,7 +131,11 @@ async function main() {
   let discovered = 0;
   const errors: Array<{ url: string; error: string }> = [];
 
+  const onlyArg = process.argv.indexOf("--only");
+  const only = onlyArg > -1 ? new Set(process.argv[onlyArg + 1]?.split(",")) : null;
+
   for (const player of players) {
+    if (only && !only.has(player.slug)) continue;
     const playerSources = allSources.filter((s) => s.competitor === player.slug);
     if (playerSources.length === 0) continue;
 
@@ -138,7 +144,10 @@ async function main() {
     const known = new Map(playerSources.map((s) => [norm(s.url), s]));
     const queue: Array<{ url: string; depth: number; sourceRow: typeof playerSources[number] | null }> =
       playerSources.map((s) => ({ url: s.url, depth: 0, sourceRow: s }));
-    let pageBudget = MAX_PAGES_PER_PLAYER;
+    // Every known page is read each run; MAX_PAGES_PER_PLAYER only caps discovery
+    // (a flat 25 left a player's newest sources unread once it had more than 25).
+    const startBudget = Math.max(MAX_PAGES_PER_PLAYER, playerSources.length);
+    let pageBudget = startBudget;
 
     while (queue.length > 0 && pageBudget > 0) {
       const { url, depth, sourceRow } = queue.shift()!;
@@ -227,7 +236,7 @@ async function main() {
       }
     }
     console.log(
-      `[${player.slug}] pages: ${MAX_PAGES_PER_PLAYER - pageBudget}, known now: ${known.size}`,
+      `[${player.slug}] pages: ${startBudget - pageBudget}, known now: ${known.size}`,
     );
   }
 
